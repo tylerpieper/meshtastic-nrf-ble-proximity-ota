@@ -54,23 +54,40 @@ meshtastic --port <COM_PORT> --set device.role CLIENT_MUTE
 meshtastic --port <COM_PORT> --set-favorite-node <OPERATOR_NODE_ID>
 ```
 
-### 3. Stage nRF52 Firmware Images & Recovery Profiles (`fwstore`)
+### 3. Stage, Inspect & Manage `fwstore` Images and Profiles
+
+`scripts/stage-proximity-ota.py` verifies archive/CRC integrity, enforces firmware limits (`MAX_STAGED_IMAGES = 16`, `MAX_RECOVERY_PROFILES = 8`), checks block-aligned LittleFS free space before packing, and prints a full inventory/capacity report after every write.
 
 ```bash
-python scripts/stage-proximity-ota.py \
+# Stage a fresh fwstore (legacy flag-only invocation defaults to 'stage')
+python scripts/stage-proximity-ota.py stage \
   --zip path/to/firmware-seeed_wio_tracker_L1_Pro_1W-2.8.3-ota.zip \
   --zip path/to/firmware-rak4631-2.8.3-ota.zip \
   --profile path/to/tower-mf18.cfg \
-  --flash <COM_PORT>
+  --port <COM_PORT>
+
+# Inspect what is currently flashed on a node (or inside a fwstore.bin file)
+python scripts/stage-proximity-ota.py list --port <COM_PORT>
+
+# Append or overwrite (--replace) images/profiles on an already-staged node
+python scripts/stage-proximity-ota.py add --port <COM_PORT> --zip path/to/firmware-t-echo-2.8.3-ota.zip
+python scripts/stage-proximity-ota.py add --port <COM_PORT> --zip path/to/newer-rak4631-ota.zip --replace
+
+# Remove specific images/profiles by 1-based slot index or slug/name
+python scripts/stage-proximity-ota.py remove --port <COM_PORT> --id rak4631 --profile tower-mf18
+
+# Wipe fwstore back to an empty valid LittleFS manifest
+python scripts/stage-proximity-ota.py clear --port <COM_PORT>
 ```
 
-Optional staging flags:
+Optional flags:
 
+- `--image <fwstore.bin>` — read/write a LittleFS image file instead of (or in addition to) `--port` (`--flash` is accepted as an alias for `--port`)
 - `--out <dir>` — keep extracted files (`/img_*.bin`, `/img_*.dat`, `/manifest.tsv`, `/profiles/*.cfg`)
-- `--image <fwstore.bin>` — write the LittleFS partition binary without flashing
 - `--hw-model <int>` / `--ble-model <str>` / `--softdevice <ver>` — override metadata (single `--zip` mode)
 - `--pin <4-6 digits>` — default target BLE pairing PIN stored per image (default `123456`)
 - `--partition-offset` / `--partition-size` — defaults `0x230000` / `0xDD0000`
+- `remove` also supports `--all-images` and `--all-profiles`
 
 Supported auto-detected `BOARD_MAP` filename slugs:
 
